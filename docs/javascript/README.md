@@ -52,6 +52,7 @@ L'exemple exécutable se trouve dans [`snippets/javascript/products.js`](../../s
 - [Retenter une lecture après une panne temporaire](reprises-reseau.md)
 - [Validation des données reçues d’une API](valider-donnees-api.md)
 - [Stockage navigateur et sécurité](stockage-navigateur-securite.md)
+- [Distinguer configuration publique et secrets serveur](configuration-publique-et-secrets.md)
 - [Authentification par cookie et protection CSRF](authentification-cookie-csrf.md)
 - [Réagir à une session expirée : `401` ou `403` ?](session-expiree-401-403.md)
 - [Déconnecter une session sans faux sentiment de sécurité](deconnexion-securisee.md)

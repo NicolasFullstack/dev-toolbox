@@ -20,6 +20,7 @@ La commande utilise le module de test intégré à Node.js : aucune dépendance 
 - `fetch-json-with-retry.js` : reprises bornées des lectures après une panne temporaire ;
 - `product-api-schema.js` : validation et normalisation des données d’une API ;
 - `preferences-storage.js` : stockage navigateur, validation et liste blanche.
+- `public-config.js` : variables publiques, URL d’API et règles selon l’environnement.
 - `authorization-ui.js` : permissions, propriété d’une ressource et adaptation de l’interface.
 - `session-request.js` : cookie de session, méthodes sûres et en-tête CSRF contrôlé.
 - `session-guard.js` : expiration de session, distinction `401`/`403` et notification unique.
