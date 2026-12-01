@@ -1,0 +1,51 @@
+[Unit]
+Description=API web exemple
+Documentation=https://example.invalid/docs/deployment
+Wants=network-online.target
+After=network-online.target
+StartLimitIntervalSec=60s
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=example-api
+Group=example-api
+WorkingDirectory=/srv/example-api/current
+EnvironmentFile=/etc/example-api/example-api.env
+ExecStart=/usr/bin/env node server.js
+
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+KillSignal=SIGTERM
+UMask=0027
+
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+ProtectProc=invisible
+ProcSubset=pid
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+SystemCallArchitectures=native
+
+# À conserver uniquement si l’application écrit réellement dans ce répertoire.
+StateDirectory=example-api
+StateDirectoryMode=0750
+ReadWritePaths=/var/lib/example-api
+
+[Install]
+WantedBy=multi-user.target
