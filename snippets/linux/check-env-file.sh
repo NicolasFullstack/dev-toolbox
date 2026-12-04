@@ -2,12 +2,24 @@
 
 set -euo pipefail
 
-if (( $# != 1 )); then
-  printf 'Usage : %s /chemin/vers/app.env\n' "${0##*/}" >&2
+if (( $# != 3 )); then
+  printf 'Usage : %s /chemin/vers/app.env PROPRIETAIRE GROUPE\n' "${0##*/}" >&2
   exit 64
 fi
 
 env_file=$1
+expected_owner=$2
+expected_group=$3
+
+if [[ -z "$expected_owner" || "$expected_owner" == *[[:space:]/]* ]]; then
+  printf 'Erreur : propriétaire attendu invalide.\n' >&2
+  exit 64
+fi
+
+if [[ -z "$expected_group" || "$expected_group" == *[[:space:]/]* ]]; then
+  printf 'Erreur : groupe attendu invalide.\n' >&2
+  exit 64
+fi
 
 if [[ -L "$env_file" ]]; then
   printf 'Erreur : le fichier de configuration ne doit pas être un lien symbolique.\n' >&2
@@ -16,6 +28,18 @@ fi
 
 if [[ ! -f "$env_file" ]]; then
   printf 'Erreur : fichier de configuration introuvable ou non régulier.\n' >&2
+  exit 1
+fi
+
+owner=$(stat -c '%U' -- "$env_file")
+if [[ "$owner" != "$expected_owner" ]]; then
+  printf 'Erreur : propriétaire inattendu (attendu : %s).\n' "$expected_owner" >&2
+  exit 1
+fi
+
+group=$(stat -c '%G' -- "$env_file")
+if [[ "$group" != "$expected_group" ]]; then
+  printf 'Erreur : groupe inattendu (attendu : %s).\n' "$expected_group" >&2
   exit 1
 fi
 
