@@ -24,6 +24,30 @@ if (!response.ok) {
 }
 ```
 
+## Borner l'attente et conserver l'annulation
+
+`fetch` n'impose pas lui-même un délai maximal. `AbortSignal.timeout` permet de
+borner l'attente et `AbortSignal.any` de le combiner avec le signal d'un
+composant ou d'une action utilisateur :
+
+```js
+const signal = AbortSignal.any([
+  componentController.signal,
+  AbortSignal.timeout(10_000),
+]);
+
+const response = await fetch('/api/products', { signal });
+```
+
+Une annulation volontaire produit une erreur `AbortError`. Le signal de délai
+produit une erreur `TimeoutError`. Les distinguer d'une panne réseau permet de
+ne pas afficher une fausse erreur lorsqu'un composant est démonté, tout en
+proposant une nouvelle tentative si le serveur répond trop lentement.
+
+Le délai doit rester borné et adapté à l'opération. Il ne faut pas relancer
+automatiquement une écriture : répéter un `POST` sans contrat d'idempotence peut
+créer une opération en double.
+
 ## Gérer l'erreur au bon niveau
 
 La fonction qui dialogue avec l'API détecte et décrit l'erreur. Le composant ou le gestionnaire d'événement décide ensuite de ce qui doit être affiché.
@@ -42,9 +66,10 @@ Ne pas afficher directement au visiteur un message technique reçu du serveur : 
 
 ## À retenir
 
-- `await` suspend seulement la fonction `async` courante, pas toute l'application.
+- `await` suspend seulement la fonction `async` courante, pas toute l'application ;
 - vérifier `response.ok` avant de considérer la requête comme réussie ;
 - prévoir les réponses sans contenu, notamment le statut `204` ;
+- borner l'attente et distinguer délai, annulation et panne réseau ;
 - distinguer l'erreur destinée aux journaux du message compréhensible affiché à l'utilisateur ;
 - utiliser `try`/`catch` là où une réaction utile est possible ;
 - ne jamais placer de secret dans le code JavaScript envoyé au navigateur.

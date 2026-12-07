@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { fetchJson, HttpError, NetworkError } from '../fetch-json.js';
+import {
+  fetchJson,
+  HttpError,
+  NetworkError,
+  RequestTimeoutError,
+} from '../fetch-json.js';
 
 test('renvoie les données d’une réponse JSON réussie', async () => {
   const result = await fetchJson('https://api.example.test/products', {
@@ -49,17 +54,62 @@ test('refuse une réponse réussie qui n’est pas en JSON', async () => {
   );
 });
 
-test('transmet le signal d’annulation à fetch', async () => {
-  const controller = new AbortController();
+test('ajoute un signal de délai à chaque requête', async () => {
   let receivedSignal;
   await fetchJson('https://api.example.test/products', {
-    signal: controller.signal,
     fetchImpl: async (_url, options) => {
       receivedSignal = options.signal;
       return new Response(null, { status: 204 });
     },
   });
-  assert.equal(receivedSignal, controller.signal);
+  assert.equal(receivedSignal instanceof AbortSignal, true);
+});
+
+test('distingue un dépassement de délai d’une panne réseau', async () => {
+  await assert.rejects(
+    fetchJson('https://api.example.test/products', {
+      timeoutMs: 20,
+      fetchImpl: async (_url, { signal }) => new Promise((resolve, reject) => {
+        signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+      }),
+    }),
+    (error) => error instanceof RequestTimeoutError
+      && error.timeoutMs === 20
+      && error.cause?.name === 'TimeoutError',
+  );
+});
+
+test('conserve l’annulation volontaire fournie par l’appelant', async () => {
+  const controller = new AbortController();
+  const pendingRequest = fetchJson('https://api.example.test/products', {
+    signal: controller.signal,
+    fetchImpl: async (_url, { signal }) => new Promise((resolve, reject) => {
+      if (signal.aborted) {
+        reject(signal.reason);
+        return;
+      }
+      signal.addEventListener('abort', () => reject(signal.reason), { once: true });
+    }),
+  });
+  const cancellation = new DOMException('annulée', 'AbortError');
+  controller.abort(cancellation);
+
+  await assert.rejects(pendingRequest, (error) => error === cancellation);
+});
+
+test('refuse un délai invalide avant l’appel réseau', async () => {
+  let fetchCalls = 0;
+
+  await assert.rejects(
+    fetchJson('https://api.example.test/products', {
+      timeoutMs: 0,
+      fetchImpl: async () => {
+        fetchCalls += 1;
+      },
+    }),
+    /compris entre 1 et 120000/,
+  );
+  assert.equal(fetchCalls, 0);
 });
 
 test('distingue une panne réseau d’une erreur de réponse', async () => {

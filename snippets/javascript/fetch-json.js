@@ -15,24 +15,57 @@ export class NetworkError extends Error {
   }
 }
 
+export class RequestTimeoutError extends Error {
+  constructor(timeoutMs, cause) {
+    super('La requête a dépassé le délai autorisé.', { cause });
+    this.name = 'RequestTimeoutError';
+    this.timeoutMs = timeoutMs;
+  }
+}
+
+function normalizeTimeout(timeoutMs) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 120_000) {
+    throw new TypeError('timeoutMs doit être un entier compris entre 1 et 120000.');
+  }
+
+  return timeoutMs;
+}
+
+function createRequestSignal(signal, timeoutMs) {
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  return signal === undefined
+    ? timeoutSignal
+    : AbortSignal.any([signal, timeoutSignal]);
+}
+
 export async function fetchJson(
   url,
-  { fetchImpl = globalThis.fetch, signal } = {},
+  {
+    fetchImpl = globalThis.fetch,
+    signal,
+    timeoutMs = 10_000,
+  } = {},
 ) {
   if (typeof fetchImpl !== 'function') {
     throw new TypeError('Une implémentation de fetch est nécessaire.');
   }
 
+  const normalizedTimeoutMs = normalizeTimeout(timeoutMs);
+  const requestSignal = createRequestSignal(signal, normalizedTimeoutMs);
   let response;
 
   try {
     response = await fetchImpl(url, {
       headers: { Accept: 'application/json' },
-      signal,
+      signal: requestSignal,
     });
   } catch (error) {
     if (error instanceof Error && error.name === 'AbortError') {
       throw error;
+    }
+
+    if (error instanceof Error && error.name === 'TimeoutError') {
+      throw new RequestTimeoutError(normalizedTimeoutMs, error);
     }
 
     throw new NetworkError(error);
