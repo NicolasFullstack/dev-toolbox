@@ -39,6 +39,9 @@ const signal = AbortSignal.any([
 const response = await fetch('/api/products', { signal });
 ```
 
+`AbortSignal.any` est disponible dans Node.js à partir de la version 20.3.
+Le paquet d'exemples déclare donc explicitement cette version minimale.
+
 Une annulation volontaire produit une erreur `AbortError`. Le signal de délai
 produit une erreur `TimeoutError`. Les distinguer d'une panne réseau permet de
 ne pas afficher une fausse erreur lorsqu'un composant est démonté, tout en
