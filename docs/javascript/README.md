@@ -49,6 +49,7 @@ L'exemple exécutable se trouve dans [`snippets/javascript/products.js`](../../s
 - [Éviter l’écrasement d’une modification avec ETag](modification-concurrente-etag.md)
 - [Supprimer un produit avec ETag, CSRF et autorisation](supprimer-produit-etag-csrf.md)
 - [`fetch`, promesses et `async`/`await`](fetch-et-async.md)
+- [Orchestrer plusieurs promesses](orchestrer-plusieurs-promesses.md)
 - [Retenter une lecture après une panne temporaire](reprises-reseau.md)
 - [Validation des données reçues d’une API](valider-donnees-api.md)
 - [Stockage navigateur et sécurité](stockage-navigateur-securite.md)
