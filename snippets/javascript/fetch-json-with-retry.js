@@ -51,6 +51,16 @@ function isRetryable(error) {
     || (error instanceof HttpError && RETRYABLE_STATUSES.has(error.status));
 }
 
+function getJitteredDelay(maxDelayMs, random) {
+  const value = random();
+
+  if (!Number.isFinite(value) || value < 0 || value >= 1) {
+    throw new TypeError('random doit renvoyer un nombre entre 0 inclus et 1 exclu.');
+  }
+
+  return Math.floor(value * (maxDelayMs + 1));
+}
+
 export async function fetchJsonWithRetry(
   url,
   {
@@ -60,13 +70,14 @@ export async function fetchJsonWithRetry(
     baseDelayMs = 200,
     sleep = defaultSleep,
     now = Date.now,
+    random = Math.random,
   } = {},
 ) {
   requireInteger(maxAttempts, 'maxAttempts', { min: 1, max: 5 });
   requireInteger(baseDelayMs, 'baseDelayMs', { min: 0, max: 10_000 });
 
-  if (typeof sleep !== 'function' || typeof now !== 'function') {
-    throw new TypeError('sleep et now doivent être des fonctions.');
+  if (typeof sleep !== 'function' || typeof now !== 'function' || typeof random !== 'function') {
+    throw new TypeError('sleep, now et random doivent être des fonctions.');
   }
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
@@ -80,9 +91,13 @@ export async function fetchJsonWithRetry(
       const retryAfterDelay = error instanceof HttpError
         ? getRetryAfterDelay(error.retryAfter, now)
         : null;
-      const exponentialDelay = baseDelayMs * (2 ** (attempt - 1));
+      const exponentialCeiling = Math.min(
+        baseDelayMs * (2 ** (attempt - 1)),
+        MAX_RETRY_DELAY_MS,
+      );
+      const delay = retryAfterDelay ?? getJitteredDelay(exponentialCeiling, random);
 
-      await sleep(retryAfterDelay ?? exponentialDelay, signal);
+      await sleep(delay, signal);
     }
   }
 

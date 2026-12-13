@@ -19,13 +19,14 @@ résout rien. Une réponse au mauvais format n’est pas non plus une panne rés
 
 ## Attendre entre les tentatives
 
-Sans indication du serveur, le délai double après chaque échec : 200 ms, puis
-400 ms, par exemple. Si la réponse fournit `Retry-After`, le client respecte sa
-valeur en secondes ou sa date HTTP, avec une limite de 30 secondes.
+Sans indication du serveur, le plafond double après chaque échec : 200 ms, puis
+400 ms, par exemple. Le délai réel est tiré entre zéro et ce plafond. Cette
+« gigue » évite que de nombreux navigateurs relancent tous leur lecture au même
+instant après une panne commune.
 
-Le nombre total de tentatives reste borné. En production, un léger aléa peut
-être ajouté au délai afin que de nombreux clients ne repartent pas exactement
-au même instant.
+Si la réponse fournit `Retry-After`, le client respecte sa valeur en secondes ou
+sa date HTTP, sans lui appliquer d’aléa. Chaque attente reste limitée à 30
+secondes et le nombre total de tentatives est borné.
 
 ## Annulation et écritures
 

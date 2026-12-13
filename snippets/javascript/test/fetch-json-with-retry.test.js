@@ -20,6 +20,7 @@ test('renvoie immédiatement une réponse réussie', async () => {
       return jsonResponse({ ok: true });
     },
     sleep: async (delay) => delays.push(delay),
+    random: () => assert.fail('Retry-After ne doit pas être modifié'),
   });
   assert.deepEqual(result, { ok: true });
   assert.equal(attempts, 1);
@@ -45,7 +46,7 @@ test('respecte Retry-After avant de retenter un statut 503', async () => {
   assert.deepEqual(delays, [2000]);
 });
 
-test('applique une attente exponentielle aux pannes réseau', async () => {
+test('applique une attente exponentielle avec gigue aux pannes réseau', async () => {
   let attempts = 0;
   const delays = [];
   const result = await fetchJsonWithRetry('https://api.example.test/products', {
@@ -56,9 +57,30 @@ test('applique une attente exponentielle aux pannes réseau', async () => {
     },
     baseDelayMs: 100,
     sleep: async (delay) => delays.push(delay),
+    random: () => 0.999,
   });
   assert.deepEqual(result, { ok: true });
   assert.deepEqual(delays, [100, 200]);
+});
+
+test('répartit les reprises sous le plafond exponentiel', async () => {
+  let attempts = 0;
+  const delays = [];
+  const randomValues = [0, 0.5, 0.999];
+  const result = await fetchJsonWithRetry('https://api.example.test/products', {
+    fetchImpl: async () => {
+      attempts += 1;
+      if (attempts < 4) throw new TypeError('connexion indisponible');
+      return jsonResponse({ ok: true });
+    },
+    maxAttempts: 4,
+    baseDelayMs: 100,
+    sleep: async (delay) => delays.push(delay),
+    random: () => randomValues.shift(),
+  });
+
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(delays, [0, 100, 400]);
 });
 
 test('ne retente pas une erreur permanente', async () => {
@@ -88,6 +110,7 @@ test('s’arrête après le nombre maximal de tentatives', async () => {
       maxAttempts: 3,
       baseDelayMs: 50,
       sleep: async (delay) => delays.push(delay),
+      random: () => 0.999,
     }),
     NetworkError,
   );
@@ -109,4 +132,19 @@ test('ne transforme ni ne retente une annulation', async () => {
     (error) => error === abortError,
   );
   assert.equal(attempts, 1);
+});
+
+test('refuse une source aléatoire invalide', async () => {
+  await assert.rejects(
+    fetchJsonWithRetry('https://api.example.test/products', {
+      fetchImpl: async () => { throw new TypeError('hors ligne'); },
+      random: () => 1,
+    }),
+    /entre 0 inclus et 1 exclu/,
+  );
+
+  await assert.rejects(
+    fetchJsonWithRetry('https://api.example.test/products', { random: null }),
+    /doivent être des fonctions/,
+  );
 });
