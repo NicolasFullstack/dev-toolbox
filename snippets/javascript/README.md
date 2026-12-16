@@ -17,10 +17,10 @@ La commande utilise le module de test intégré à Node.js : aucune dépendance 
 - `update-product-with-etag.js` : modification conditionnelle et conflit `412` ;
 - `delete-product-with-etag.js` : suppression conditionnelle, CSRF et réponse `204` ;
 - `fetch-json.js` : promesses, `async`/`await`, statuts HTTP et erreurs ;
+- `latest-request.js` : annulation et rejet des réponses asynchrones obsolètes ;
 - `fetch-json-with-retry.js` : reprises bornées des lectures après une panne temporaire ;
 - `product-api-schema.js` : validation et normalisation des données d’une API ;
 - `preferences-storage.js` : stockage navigateur, validation et liste blanche.
-- `public-config.js` : variables publiques, URL d’API et règles selon l’environnement.
 - `authorization-ui.js` : permissions, propriété d’une ressource et adaptation de l’interface.
 - `session-request.js` : cookie de session, méthodes sûres et en-tête CSRF contrôlé.
 - `session-guard.js` : expiration de session, distinction `401`/`403` et notification unique.
