@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { DatabaseSync } from 'node:sqlite';
 
-import { searchProducts } from '../search-products.js';
+import { searchProducts, searchProductsPage } from '../search-products.js';
 
 function createDatabase() {
   const database = new DatabaseSync(':memory:');
@@ -18,6 +18,27 @@ function createDatabase() {
       (4, 1, 2, 'Souris masquée', 3900, 0, '2026-01-04');
   `);
   return database;
+}
+
+function addPaginationFixtures(database) {
+  database.exec(`
+    INSERT INTO products (id, owner_id, category_id, name, price_cents, active, created_at) VALUES
+      (5, 1, 1, 'Adaptateur', 5900, 1, '2026-01-04'),
+      (6, 1, 2, 'Casque', 7900, 1, '2026-01-02');
+  `);
+}
+
+function collectIds(database, sort) {
+  const ids = [];
+  let cursor = null;
+
+  do {
+    const page = searchProductsPage(database, { sort, limit: 2, cursor });
+    ids.push(...page.items.map(({ id }) => id));
+    cursor = page.nextCursor;
+  } while (cursor !== null);
+
+  return ids;
 }
 
 test('combine recherche, catégorie, prix et tri autorisé', () => {
@@ -47,6 +68,78 @@ test('exclut systématiquement les produits inactifs', () => {
   assert.deepEqual(
     searchProducts(database, { query: 'souris', sort: 'name' }).map(({ id }) => id),
     [3],
+  );
+  database.close();
+});
+
+test('parcourt sans doublon chacun des tris autorisés', () => {
+  const database = createDatabase();
+  addPaginationFixtures(database);
+
+  assert.deepEqual(collectIds(database, 'recent'), [5, 2, 6, 3, 1]);
+  assert.deepEqual(collectIds(database, 'name'), [5, 6, 2, 1, 3]);
+  assert.deepEqual(collectIds(database, 'priceAsc'), [1, 5, 3, 6, 2]);
+  assert.deepEqual(collectIds(database, 'priceDesc'), [2, 3, 6, 1, 5]);
+  database.close();
+});
+
+test('conserve les filtres pendant la pagination', () => {
+  const database = createDatabase();
+  const firstPage = searchProductsPage(database, {
+    query: 'clavier',
+    categoryId: 1,
+    sort: 'priceAsc',
+    limit: 1,
+  });
+  const secondPage = searchProductsPage(database, {
+    query: 'clavier',
+    categoryId: 1,
+    sort: 'priceAsc',
+    limit: 1,
+    cursor: firstPage.nextCursor,
+  });
+
+  assert.deepEqual(firstPage.items.map(({ id }) => id), [1]);
+  assert.deepEqual(secondPage.items.map(({ id }) => id), [2]);
+  assert.equal(secondPage.nextCursor, null);
+  database.close();
+});
+
+test('ne décale pas la suite si un produit plus récent est ajouté', () => {
+  const database = createDatabase();
+  const firstPage = searchProductsPage(database, { sort: 'recent', limit: 2 });
+
+  database.exec(`
+    INSERT INTO products (id, owner_id, category_id, name, price_cents, active, created_at)
+    VALUES (5, 1, 1, 'Nouveau', 4900, 1, '2026-01-05');
+  `);
+  const secondPage = searchProductsPage(database, {
+    sort: 'recent',
+    limit: 2,
+    cursor: firstPage.nextCursor,
+  });
+
+  assert.deepEqual(firstPage.items.map(({ id }) => id), [2, 3]);
+  assert.deepEqual(secondPage.items.map(({ id }) => id), [1]);
+  database.close();
+});
+
+test('refuse un curseur incompatible avec le tri', () => {
+  const database = createDatabase();
+
+  assert.throws(
+    () => searchProductsPage(database, {
+      sort: 'name',
+      cursor: { sort: 'recent', value: '2026-01-01', id: 1 },
+    }),
+    /curseur de recherche est invalide/,
+  );
+  assert.throws(
+    () => searchProductsPage(database, {
+      sort: 'priceAsc',
+      cursor: { sort: 'priceAsc', value: -1, id: 1 },
+    }),
+    /curseur de recherche est invalide/,
   );
   database.close();
 });

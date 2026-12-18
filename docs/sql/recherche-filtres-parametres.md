@@ -1,33 +1,47 @@
-# Rechercher et filtrer sans construire du SQL dangereux
+# Rechercher, filtrer et paginer sans SQL dangereux
 
 Les valeurs fournies par un formulaire ou une URL ne doivent jamais être concaténées dans
 une requête SQL. Les paramètres nommés protègent les textes et les nombres, mais ils ne
-peuvent pas remplacer un identifiant ou une direction de tri.
+peuvent pas remplacer un identifiant, une direction de tri ou un fragment de condition.
 
-L’exemple [`search-products.js`](../../snippets/sql/search-products.js) sépare donc deux
+L’exemple [`search-products.js`](../../snippets/sql/search-products.js) sépare donc les
 responsabilités :
 
-- la recherche, la catégorie, les prix et la limite sont validés puis liés comme paramètres ;
-- le tri est choisi dans une liste blanche de fragments SQL écrits par l’application.
+- la recherche, la catégorie, les prix, la limite et le curseur sont validés puis liés ;
+- le tri et la condition de pagination viennent d’une liste blanche écrite par l’application ;
+- `limit + 1` permet de savoir si une page suivante existe ;
+- le dernier couple de valeurs produit le curseur de la page suivante.
+
+## Un curseur par ordre de tri
+
+Un curseur n’est pas seulement un identifiant. Il doit reprendre la position correspondant au
+tri demandé : date de création, nom ou prix, puis `id` pour obtenir un ordre total en cas
+d’égalité. Les comparateurs suivent aussi la direction du tri.
+
+Pour `priceDesc`, par exemple :
+
+```sql
+AND (
+  p.price_cents < :cursorValue
+  OR (p.price_cents = :cursorValue AND p.id > :cursorId)
+)
+ORDER BY p.price_cents DESC, p.id ASC
+```
+
+Le curseur transporte le nom du tri. Un curseur créé pour `recent` est refusé si la requête
+suivante demande `name`. L’API doit en plus associer le curseur à l’ensemble des filtres,
+l’encoder comme une valeur opaque et idéalement le signer : le navigateur ne doit pas pouvoir
+modifier librement sa position ou réutiliser un curseur avec une autre recherche.
 
 ## Les jokers de `LIKE`
 
-Même paramétrée, une recherche `LIKE` donne un sens spécial à `%` et `_`. Si le besoin est
-une recherche littérale, il faut échapper ces caractères ainsi que le caractère d’échappement,
-puis déclarer `ESCAPE '\\'` dans la requête. Une saisie `%` cherche alors le signe pourcentage
-au lieu de retourner tout le catalogue.
+Même paramétrée, une recherche `LIKE` donne un sens spécial à `%` et `_`. Pour une recherche
+littérale, l’exemple échappe ces caractères et le caractère d’échappement, puis déclare
+`ESCAPE '\\'`. Une saisie `%` cherche ainsi le signe pourcentage au lieu de retourner tout le
+catalogue.
 
-## Une requête à composition bornée
-
-Chaque filtre accepté ajoute une condition connue et un paramètre : aucun texte utilisateur
-ne devient du SQL. La liste blanche de tris évite aussi une injection par `ORDER BY`, clause
-pour laquelle un paramètre préparé ne peut pas représenter un nom de colonne.
-
-Les règles métier restent présentes dans la requête : les produits inactifs sont toujours
-exclus, même si le client omet ce filtre. La validation serveur impose également des bornes
-aux prix, à la catégorie et à la taille de page.
-
-Pour un gros catalogue, `LIKE '%texte%'` ne profite généralement pas d’un index B-tree
-classique. Il faut mesurer avec des données réalistes puis envisager la recherche plein texte
-du moteur choisi. Cet exemple vise la sûreté et la composition des filtres, pas une promesse
-de performances universelle.
+Les produits inactifs restent exclus par la requête, indépendamment des filtres envoyés. Pour
+un gros catalogue, `LIKE '%texte%'` ne profite généralement pas d’un index B-tree classique :
+il faut mesurer avec des données réalistes et envisager la recherche plein texte du moteur
+choisi. L’exemple vérifie le comportement avec SQLite ; la syntaxe, les collations et le plan
+d’exécution doivent être revalidés avant une adaptation à MySQL ou PostgreSQL.
