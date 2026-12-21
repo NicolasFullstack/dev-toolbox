@@ -46,6 +46,41 @@ function parseProduct(value, index) {
   };
 }
 
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return false;
+  }
+
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function parseCursor(value) {
+  if (value === null) return null;
+  if (
+    typeof value !== 'string'
+    || value.length === 0
+    || value.length > 2048
+    || value.trim() !== value
+    || /[\u0000-\u001f\u007f]/u.test(value)
+  ) {
+    throw new ApiDataError('Le curseur de pagination est invalide.');
+  }
+
+  return value;
+}
+
+function assertUniqueProductIds(products) {
+  const ids = new Set();
+
+  products.forEach((product, index) => {
+    if (ids.has(product.id)) {
+      throw new ApiDataError('La page contient un identifiant de produit dupliqué.', { index });
+    }
+    ids.add(product.id);
+  });
+}
+
 export function parseProductList(value) {
   if (!Array.isArray(value)) {
     throw new ApiDataError('La réponse doit être un tableau de produits.');
@@ -56,4 +91,35 @@ export function parseProductList(value) {
 
 export function parseProductResponse(value) {
   return parseProduct(value, null);
+}
+
+export function parseProductPage(value) {
+  if (!isPlainObject(value)) {
+    throw new ApiDataError('La page de produits doit être un objet.');
+  }
+
+  const items = parseProductList(value.items);
+  assertUniqueProductIds(items);
+
+  return {
+    items,
+    nextCursor: parseCursor(value.nextCursor),
+  };
+}
+
+export function appendProductPage(currentValue, pageValue) {
+  const currentItems = parseProductList(currentValue);
+  assertUniqueProductIds(currentItems);
+  const page = parseProductPage(pageValue);
+  const knownIds = new Set(currentItems.map(({ id }) => id));
+  const items = [...currentItems];
+
+  for (const product of page.items) {
+    if (!knownIds.has(product.id)) {
+      knownIds.add(product.id);
+      items.push(product);
+    }
+  }
+
+  return { items, nextCursor: page.nextCursor };
 }

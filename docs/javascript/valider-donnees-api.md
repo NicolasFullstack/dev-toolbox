@@ -31,6 +31,30 @@ Pour un produit, l’exemple associé impose :
 La fonction renvoie un nouvel objet ne contenant que ces quatre propriétés. Une propriété
 inattendue n’est donc pas propagée dans l’interface, et la valeur d’origine n’est pas modifiée.
 
+## Valider une page avant de l’agréger
+
+Une API paginée ajoute une enveloppe et un curseur à contrôler. `parseProductPage` exige un
+objet `{ items, nextCursor }`, revalide chaque produit, refuse un identifiant répété dans la
+même page et accepte uniquement `null` ou une chaîne opaque bornée comme curseur.
+
+```js
+let page = parseProductPage(await fetchJson('/api/products?limit=20'));
+
+if (page.nextCursor) {
+  const cursor = encodeURIComponent(page.nextCursor);
+  const nextPage = await fetchJson(`/api/products?limit=20&cursor=${cursor}`);
+  page = appendProductPage(page.items, nextPage);
+}
+```
+
+`appendProductPage` renvoie un nouveau tableau sans modifier les données déjà affichées. Un
+produit présent à la frontière de deux pages n’est ajouté qu’une fois, mais un doublon au sein
+d’une seule réponse reste une violation du contrat API. Le curseur demeure opaque : le client
+le transporte sans tenter de le décoder ou de le reconstruire.
+
+Les filtres et le tri doivent rester identiques pendant toute la pagination. Le serveur doit
+lier le curseur à ces paramètres, vérifier son intégrité et refuser une combinaison incohérente.
+
 ## Échouer explicitement
 
 Si un seul produit ne respecte pas le contrat, la liste entière est refusée. L’erreur contient

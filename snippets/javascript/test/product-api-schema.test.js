@@ -3,7 +3,9 @@ import test from 'node:test';
 
 import {
   ApiDataError,
+  appendProductPage,
   parseProductList,
+  parseProductPage,
 } from '../product-api-schema.js';
 
 const validProduct = {
@@ -70,4 +72,48 @@ test('refuse un prix ou un indicateur d’activité du mauvais type', () => {
     () => parseProductList([{ ...validProduct, active: 1 }]),
     /active doit être un booléen/,
   );
+});
+
+test('normalise une page et son curseur sans propager les propriétés supplémentaires', () => {
+  const page = parseProductPage({
+    items: [{ ...validProduct, internalNote: 'privé' }],
+    nextCursor: 'page-signee.2',
+    total: 42,
+  });
+
+  assert.deepEqual(page, {
+    items: [validProduct],
+    nextCursor: 'page-signee.2',
+  });
+});
+
+test('refuse une enveloppe, un curseur ou un doublon interne invalide', () => {
+  assert.throws(() => parseProductPage([validProduct]), /doit être un objet/);
+  assert.throws(
+    () => parseProductPage({ items: [], nextCursor: ' curseur ' }),
+    /curseur de pagination est invalide/,
+  );
+  assert.throws(
+    () => parseProductPage({
+      items: [validProduct, validProduct],
+      nextCursor: null,
+    }),
+    (error) => error instanceof ApiDataError && error.index === 1,
+  );
+});
+
+test('agrège une page sans mutation et déduplique un produit déjà affiché', () => {
+  const currentItems = [validProduct];
+  const nextProduct = { ...validProduct, id: 2, name: 'Souris' };
+  const result = appendProductPage(currentItems, {
+    items: [validProduct, nextProduct],
+    nextCursor: null,
+  });
+
+  assert.deepEqual(result, {
+    items: [validProduct, nextProduct],
+    nextCursor: null,
+  });
+  assert.deepEqual(currentItems, [validProduct]);
+  assert.notEqual(result.items, currentItems);
 });
