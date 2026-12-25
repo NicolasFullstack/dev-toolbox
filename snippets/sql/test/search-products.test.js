@@ -124,6 +124,25 @@ test('ne décale pas la suite si un produit plus récent est ajouté', () => {
   database.close();
 });
 
+test('un prix modifié peut faire réapparaître ou sauter un produit', (t) => {
+  const database = createDatabase();
+  t.after(() => database.close());
+  const first = searchProductsPage(database, { sort: 'priceAsc', limit: 1 });
+  assert.deepEqual(first.items.map(({ id }) => id), [1]);
+  assert.deepEqual(first.nextCursor, { sort: 'priceAsc', value: 5900, id: 1 });
+
+  database.exec(`
+    UPDATE products SET price_cents = 10000 WHERE id = 1;
+    UPDATE products SET price_cents = 4900 WHERE id = 3;
+  `);
+  const next = searchProductsPage(database, {
+    sort: 'priceAsc', limit: 2, cursor: first.nextCursor,
+  });
+
+  assert.deepEqual(next.items.map(({ id }) => id), [1, 2]);
+  assert.equal(next.nextCursor, null);
+});
+
 test('refuse un curseur incompatible avec le tri', () => {
   const database = createDatabase();
 
