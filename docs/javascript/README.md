@@ -44,6 +44,7 @@ L'exemple exécutable se trouve dans [`snippets/javascript/products.js`](../../s
 
 ## Suite du parcours
 
+- [Types et conversions : ne pas confondre zéro et absence](types-et-conversions.md)
 - [Séparer son code avec les modules ES](modules-es.md)
 - [DOM, événements et formulaires](dom-evenements-formulaires.md)
 - [Relier un formulaire à une API](creer-produit-api.md)
