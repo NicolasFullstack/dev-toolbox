@@ -46,6 +46,7 @@ L'exemple exécutable se trouve dans [`snippets/javascript/products.js`](../../s
 
 - [Types et conversions : ne pas confondre zéro et absence](types-et-conversions.md)
 - [Séparer son code avec les modules ES](modules-es.md)
+- [Écrire un premier test JavaScript](premier-test.md)
 - [DOM, événements et formulaires](dom-evenements-formulaires.md)
 - [Relier un formulaire à une API](creer-produit-api.md)
 - [Éviter l’écrasement d’une modification avec ETag](modification-concurrente-etag.md)
