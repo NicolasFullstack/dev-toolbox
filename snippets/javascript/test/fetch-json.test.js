@@ -35,6 +35,35 @@ test('transforme un statut 404 en HttpError', async () => {
   );
 });
 
+test('conserve le 503 et Retry-After malgré un JSON mal formé', async () => {
+  await assert.rejects(
+    fetchJson('/api/products', {
+      fetchImpl: async () => new Response('{', {
+        status: 503,
+        headers: { 'Content-Type': 'application/json', 'Retry-After': '4' },
+      }),
+    }),
+    (error) => {
+      assert.ok(error instanceof HttpError);
+      assert.equal(error.status, 503);
+      assert.equal(error.retryAfter, '4');
+      assert.equal(error.data, null);
+      return true;
+    },
+  );
+});
+
+test('rejette un JSON mal formé sur une réponse réussie', async () => {
+  await assert.rejects(
+    fetchJson('/api/products', {
+      fetchImpl: async () => new Response('{', {
+        headers: { 'Content-Type': 'application/json' },
+      }),
+    }),
+    SyntaxError,
+  );
+});
+
 test('renvoie null pour une réponse 204', async () => {
   const result = await fetchJson('https://api.example.test/session', {
     fetchImpl: async () => new Response(null, { status: 204 }),

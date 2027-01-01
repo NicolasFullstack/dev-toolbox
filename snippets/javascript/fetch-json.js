@@ -78,9 +78,17 @@ export async function fetchJson(
   const contentType = response.headers.get('content-type') ?? '';
   const mediaType = contentType.split(';', 1)[0].trim().toLowerCase();
   const isJson = mediaType === 'application/json' || mediaType.endsWith('+json');
-  const data = isJson ? await response.json() : null;
-
   if (!response.ok) {
+    let data = null;
+    if (isJson) {
+      try {
+        data = await response.json();
+      } catch (error) {
+        if (!(error instanceof SyntaxError)) throw error;
+        // Un JSON mal formé ne masque pas le statut HTTP.
+      }
+    }
+
     throw new HttpError(response.status, data, {
       retryAfter: response.headers.get('retry-after'),
     });
@@ -90,5 +98,5 @@ export async function fetchJson(
     throw new TypeError('La réponse attendue doit être au format JSON.');
   }
 
-  return data;
+  return response.json();
 }

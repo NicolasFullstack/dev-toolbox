@@ -24,6 +24,17 @@ if (!response.ok) {
 }
 ```
 
+### Le statut et le corps sont deux choses différentes
+
+Une passerelle peut répondre `503` avec un corps HTML ou avec du JSON mal
+formé. L’exemple conserve le statut et l’éventuel en-tête `Retry-After`
+dans `HttpError`. Le corps est facultatif : si son format n’est pas JSON ou
+si sa syntaxe est invalide, `error.data` vaut `null`. Une annulation pendant
+la lecture du corps n’est pas traitée comme une simple erreur de syntaxe.
+
+À l’inverse, un `200` ne suffit pas : si le corps annoncé en JSON est mal
+formé, la lecture échoue. Le `204`, prévu sans corps, renvoie `null`.
+
 ## Borner l'attente et conserver l'annulation
 
 `fetch` n'impose pas lui-même un délai maximal. `AbortSignal.timeout` permet de
